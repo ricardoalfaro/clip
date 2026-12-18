@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { del } from '@vercel/blob'
-import { getAllRawItems, saveItems } from '@/lib/redis'
+import { getAllRawItems, saveItems } from '@/lib/blob-store'
 
 export async function POST(request: NextRequest) {
   const authHeader = request.headers.get('authorization')
@@ -15,14 +15,9 @@ export async function POST(request: NextRequest) {
   const expired = all.filter((item) => item.expiresAt <= now)
   const valid = all.filter((item) => item.expiresAt > now)
 
-  for (const item of expired) {
-    if (item.type === 'image' && item.blobUrl) {
-      try {
-        await del(item.blobUrl)
-      } catch {
-        // ignore individual failures
-      }
-    }
+  const urlsToDelete = expired.filter((i) => i.type === 'image' && i.blobUrl).map((i) => i.blobUrl!)
+  if (urlsToDelete.length > 0) {
+    await del(urlsToDelete).catch(() => {})
   }
 
   await saveItems(valid)
