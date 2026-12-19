@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import type { ClipItem } from '@/lib/types'
+import type { ClipItem, ClipItemType } from '@/lib/types'
 
 type Photo = { url: string; author: string; authorUrl: string }
 
@@ -61,6 +61,62 @@ function IconTrash() {
 }
 
 
+type PendingItemState = { type: ClipItemType; fileName?: string; fileSize?: number; textPreview?: string }
+
+function PendingCard({ item }: { item: PendingItemState }) {
+  return (
+    <li className="bg-black/65 backdrop-blur-sm border border-white/15 rounded-2xl p-4">
+      {item.type === 'text' ? (
+        item.textPreview ? (
+          <pre className="text-sm text-white/35 whitespace-pre-wrap break-words font-mono max-h-40 overflow-hidden">
+            {item.textPreview}
+          </pre>
+        ) : (
+          <div className="space-y-2">
+            <div className="h-2.5 bg-white/15 rounded-full animate-pulse" />
+            <div className="h-2.5 bg-white/15 rounded-full w-5/6 animate-pulse" />
+            <div className="h-2.5 bg-white/10 rounded-full w-2/3 animate-pulse" />
+          </div>
+        )
+      ) : item.type === 'image' ? (
+        <div className="w-full h-44 rounded-xl bg-white/8 animate-pulse flex items-center justify-center">
+          <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" className="text-white/15">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <polyline points="21 15 16 10 5 21" />
+          </svg>
+        </div>
+      ) : (
+        <div className="flex items-center gap-3">
+          <div className="text-white/25 shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+          </div>
+          <div className="flex-1 min-w-0">
+            {item.fileName ? (
+              <p className="text-sm font-medium text-white/45 truncate">{item.fileName}</p>
+            ) : (
+              <div className="h-3 bg-white/15 rounded-full w-3/4 animate-pulse" />
+            )}
+            {item.fileSize != null ? (
+              <p className="text-xs text-white/25 mt-0.5">{formatBytes(item.fileSize)}</p>
+            ) : (
+              <div className="h-2.5 bg-white/10 rounded-full w-1/3 animate-pulse mt-1.5" />
+            )}
+          </div>
+        </div>
+      )}
+      <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-white/10">
+        <div className="h-4 w-10 bg-white/10 rounded-full animate-pulse" />
+        <div className="h-3 w-14 bg-white/10 rounded-full animate-pulse" />
+        <div className="ml-auto h-5 w-20 bg-white/10 rounded-lg animate-pulse" />
+      </div>
+    </li>
+  )
+}
+
 export default function ClipboardPage() {
   const [items, setItems] = useState<ClipItem[]>([])
   const [status, setStatus] = useState<{ text: string; kind: 'ok' | 'err' | 'loading' } | null>(null)
@@ -73,6 +129,7 @@ export default function ClipboardPage() {
   const [confirmClear, setConfirmClear] = useState(false)
   const [gradient, setGradient] = useState('')
   const [storage, setStorage] = useState<{ usedBytes: number; totalBytes: number } | null>(null)
+  const [pendingItem, setPendingItem] = useState<PendingItemState | null>(null)
   const mainRef = useRef<HTMLDivElement>(null)
 
   // ── Foto de fondo ─────────────────────────────────────────────────────────────
@@ -134,10 +191,12 @@ export default function ClipboardPage() {
 
   const saveImage = useCallback(async (file: File) => {
     setMsg('Subiendo imagen…', 'loading', false)
+    setPendingItem({ type: 'image', fileName: file.name || undefined })
     const form = new FormData()
     form.append('type', 'image')
     form.append('file', file, file.name || `paste-${Date.now()}.png`)
     const res = await fetch('/api/clip', { method: 'POST', body: form })
+    setPendingItem(null)
     if (res.ok) {
       setItems(await res.json())
       setMsg('Imagen guardada', 'ok')
@@ -150,10 +209,12 @@ export default function ClipboardPage() {
 
   const saveFile = useCallback(async (file: File) => {
     setMsg(`Subiendo ${file.name}…`, 'loading', false)
+    setPendingItem({ type: 'file', fileName: file.name, fileSize: file.size })
     const form = new FormData()
     form.append('type', 'file')
     form.append('file', file, file.name)
     const res = await fetch('/api/clip', { method: 'POST', body: form })
+    setPendingItem(null)
     if (res.ok) {
       setItems(await res.json())
       setMsg(`${file.name} guardado`, 'ok')
@@ -166,10 +227,12 @@ export default function ClipboardPage() {
 
   const saveText = useCallback(async (text: string, label = 'Texto guardado') => {
     setMsg('Guardando…', 'loading', false)
+    setPendingItem({ type: 'text', textPreview: text.slice(0, 200) })
     const form = new FormData()
     form.append('type', 'text')
     form.append('content', text)
     const res = await fetch('/api/clip', { method: 'POST', body: form })
+    setPendingItem(null)
     if (res.ok) {
       setItems(await res.json())
       setMsg(label, 'ok')
@@ -357,8 +420,9 @@ export default function ClipboardPage() {
         </div>
 
         {/* Tarjetas */}
-        {items.length > 0 && (
+        {(pendingItem || items.length > 0) && (
           <ul className="mt-3 space-y-2">
+            {pendingItem && <PendingCard item={pendingItem} />}
             {items.map((item) => (
               <li
                 key={item.id}
