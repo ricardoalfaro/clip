@@ -290,22 +290,22 @@ export default function ClipboardPage() {
       {/* Contenido principal */}
       <div className="relative z-10 max-w-2xl mx-auto px-4 pt-10 pb-24">
 
-        {/* Barra de estado (solo cuando hay feedback) */}
-        {status && (
-          <div className="flex items-center backdrop-blur-md border rounded-2xl px-5 py-3.5 bg-black/70 border-white/20">
-            <span
-              className={`text-sm select-none ${
-                status.kind === 'err'
+        {/* Instrucción / estado */}
+        <div className="flex justify-center">
+          <span
+            className={`text-xs bg-black/40 backdrop-blur-sm px-3 py-1.5 rounded-full select-none ${
+              status
+                ? status.kind === 'err'
                   ? 'text-red-400'
                   : status.kind === 'loading'
-                    ? 'text-white/70'
+                    ? 'text-white/60'
                     : 'text-green-400'
-              }`}
-            >
-              {status.text}
-            </span>
-          </div>
-        )}
+                : 'text-white/50 pointer-events-none'
+            }`}
+          >
+            {status ? status.text : 'Pega con ⌘V · arrastra archivos'}
+          </span>
+        </div>
 
         {/* Tarjetas */}
         {items.length > 0 && (
@@ -396,12 +396,9 @@ export default function ClipboardPage() {
         )}
       </div>
 
-      {/* Píldoras inferiores izquierdas */}
-      <div className="fixed bottom-4 left-4 z-20 flex flex-col items-start gap-2">
-        <span className="text-xs text-white/45 bg-black/40 backdrop-blur-sm px-3 py-1.5 rounded-full select-none pointer-events-none">
-          Pega con ⌘V · arrastra archivos
-        </span>
-        {photo && photoLoaded && (
+      {/* Crédito de foto */}
+      {photo && photoLoaded && (
+        <div className="fixed bottom-4 left-4 z-20">
           <a
             href={photo.authorUrl}
             target="_blank"
@@ -410,8 +407,8 @@ export default function ClipboardPage() {
           >
             Foto de {photo.author}
           </a>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Ajustes — renueva la foto */}
       <div className="fixed top-4 right-4 z-20">
