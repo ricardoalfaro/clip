@@ -60,14 +60,6 @@ function IconTrash() {
   )
 }
 
-function IconArrow() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-      <line x1="5" y1="12" x2="19" y2="12" />
-      <polyline points="12 5 19 12 12 19" />
-    </svg>
-  )
-}
 
 export default function ClipboardPage() {
   const [items, setItems] = useState<ClipItem[]>([])
@@ -298,39 +290,22 @@ export default function ClipboardPage() {
       {/* Contenido principal */}
       <div className="relative z-10 max-w-2xl mx-auto px-4 pt-10 pb-24">
 
-        {/* Barra de entrada */}
-        <div
-          className={`flex items-center gap-3 backdrop-blur-md border rounded-2xl px-5 py-3.5 transition-all duration-200 ${
-            isDragging
-              ? 'bg-white/15 border-white/50'
-              : 'bg-black/70 border-white/20'
-          }`}
-        >
-          <div className="flex-1 text-sm select-none pointer-events-none">
-            {status ? (
-              <span
-                className={
-                  status.kind === 'err'
-                    ? 'text-red-400'
-                    : status.kind === 'loading'
-                      ? 'text-white/70'
-                      : 'text-green-400'
-                }
-              >
-                {status.text}
-              </span>
-            ) : (
-              <span className="text-white/35">Pega con ⌘V o arrastra aquí</span>
-            )}
+        {/* Barra de estado (solo cuando hay feedback) */}
+        {status && (
+          <div className="flex items-center backdrop-blur-md border rounded-2xl px-5 py-3.5 bg-black/70 border-white/20">
+            <span
+              className={`text-sm select-none ${
+                status.kind === 'err'
+                  ? 'text-red-400'
+                  : status.kind === 'loading'
+                    ? 'text-white/70'
+                    : 'text-green-400'
+              }`}
+            >
+              {status.text}
+            </span>
           </div>
-          <button
-            onClick={() => mainRef.current?.focus()}
-            className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white/50 hover:text-white/90 transition-colors shrink-0"
-            title="Enfocar para pegar"
-          >
-            <IconArrow />
-          </button>
-        </div>
+        )}
 
         {/* Tarjetas */}
         {items.length > 0 && (
@@ -421,9 +396,12 @@ export default function ClipboardPage() {
         )}
       </div>
 
-      {/* Crédito de foto */}
-      {photo && photoLoaded && (
-        <div className="fixed bottom-4 left-4 z-20">
+      {/* Píldoras inferiores izquierdas */}
+      <div className="fixed bottom-4 left-4 z-20 flex flex-col items-start gap-2">
+        <span className="text-xs text-white/45 bg-black/40 backdrop-blur-sm px-3 py-1.5 rounded-full select-none pointer-events-none">
+          Pega con ⌘V · arrastra archivos
+        </span>
+        {photo && photoLoaded && (
           <a
             href={photo.authorUrl}
             target="_blank"
@@ -432,8 +410,8 @@ export default function ClipboardPage() {
           >
             Foto de {photo.author}
           </a>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Ajustes — renueva la foto */}
       <div className="fixed top-4 right-4 z-20">
