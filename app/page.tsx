@@ -49,6 +49,17 @@ function IconSettings() {
   )
 }
 
+function IconTrash() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6" />
+      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
+  )
+}
+
 function IconArrow() {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
@@ -291,8 +302,8 @@ export default function ClipboardPage() {
         <div
           className={`flex items-center gap-3 backdrop-blur-md border rounded-2xl px-5 py-3.5 transition-all duration-200 ${
             isDragging
-              ? 'bg-white/10 border-white/40'
-              : 'bg-black/50 border-white/15'
+              ? 'bg-white/15 border-white/50'
+              : 'bg-black/70 border-white/20'
           }`}
         >
           <div className="flex-1 text-sm select-none pointer-events-none">
@@ -327,7 +338,7 @@ export default function ClipboardPage() {
             {items.map((item) => (
               <li
                 key={item.id}
-                className="bg-black/40 backdrop-blur-sm border border-white/10 rounded-2xl p-4"
+                className="bg-black/65 backdrop-blur-sm border border-white/15 rounded-2xl p-4"
               >
                 {/* Contenido del ítem */}
                 {item.type === 'text' ? (
@@ -397,10 +408,10 @@ export default function ClipboardPage() {
                     )}
                     <button
                       onClick={() => handleDelete(item.id)}
-                      className="text-xs text-white/30 hover:text-red-400 px-2 py-1 rounded-lg hover:bg-white/10 transition-colors"
+                      className="text-white/30 hover:text-red-400 p-1.5 rounded-lg hover:bg-white/10 transition-colors"
                       title="Eliminar"
                     >
-                      ✕
+                      <IconTrash />
                     </button>
                   </div>
                 </div>
