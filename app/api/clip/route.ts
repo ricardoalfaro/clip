@@ -4,14 +4,21 @@ import { addItem, deleteItem, getItems } from '@/lib/blob-store'
 import type { ClipItem } from '@/lib/types'
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024
+const MAX_FILE_BYTES = 50 * 1024 * 1024
 
-// Las imágenes son blobs privados; el navegador las accede a través del proxy autenticado.
+// Las imágenes y archivos son blobs privados; el navegador los accede a través del proxy autenticado.
 function toClientItems(items: ClipItem[]): ClipItem[] {
-  return items.map((item) =>
-    item.type === 'image' && item.blobUrl
-      ? { ...item, blobUrl: `/api/clip/image?u=${encodeURIComponent(item.blobUrl)}` }
-      : item
-  )
+  return items.map((item) => {
+    if (item.type === 'image' && item.blobUrl) {
+      return { ...item, blobUrl: `/api/clip/file?u=${encodeURIComponent(item.blobUrl)}` }
+    }
+    if (item.type === 'file' && item.blobUrl) {
+      const base = `/api/clip/file?u=${encodeURIComponent(item.blobUrl)}`
+      const url = item.fileName ? `${base}&dl=${encodeURIComponent(item.fileName)}` : base
+      return { ...item, blobUrl: url }
+    }
+    return item
+  })
 }
 
 export async function GET() {
@@ -52,12 +59,37 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(toClientItems(items))
   }
 
+  if (type === 'file') {
+    const file = form.get('file') as File | null
+    if (!file) {
+      return NextResponse.json({ error: 'Archivo no encontrado' }, { status: 400 })
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      return NextResponse.json({ error: 'Archivo demasiado grande (máx 50 MB)' }, { status: 400 })
+    }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+    const blob = await put(`clips/${Date.now()}-${safeName}`, file, {
+      access: 'private',
+      addRandomSuffix: false,
+      contentType: file.type || 'application/octet-stream',
+    })
+
+    const items = await addItem({
+      type: 'file',
+      blobUrl: blob.url,
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: file.type || 'application/octet-stream',
+    })
+    return NextResponse.json(toClientItems(items))
+  }
+
   return NextResponse.json({ error: 'Tipo inválido' }, { status: 400 })
 }
 
 export async function DELETE(request: NextRequest) {
   const { id } = (await request.json()) as { id: string }
-  // deleteItem borra el blob de imagen (si existe) y actualiza el índice
   const items = await deleteItem(id)
   return NextResponse.json(toClientItems(items))
 }

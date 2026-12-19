@@ -51,7 +51,7 @@ export async function saveItems(items: ClipItem[]): Promise<void> {
 }
 
 export async function addItem(
-  partial: Pick<ClipItem, 'type' | 'content' | 'blobUrl'>
+  partial: Pick<ClipItem, 'type' | 'content' | 'blobUrl' | 'fileName' | 'fileSize' | 'mimeType'>
 ): Promise<ClipItem[]> {
   const now = Date.now()
   const newItem: ClipItem = {
@@ -70,7 +70,7 @@ export async function deleteItem(id: string): Promise<ClipItem[]> {
   const existing = await getItems()
   const item = existing.find((i) => i.id === id)
 
-  if (item?.type === 'image' && item.blobUrl) {
+  if ((item?.type === 'image' || item?.type === 'file') && item.blobUrl) {
     await del(item.blobUrl).catch(() => {})
   }
 

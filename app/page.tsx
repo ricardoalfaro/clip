@@ -54,6 +54,21 @@ function IconMonitor() {
   )
 }
 
+function IconFile() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+    </svg>
+  )
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
 export default function ClipboardPage() {
   const [items, setItems] = useState<ClipItem[]>([])
   const [status, setStatus] = useState<{ text: string; kind: 'ok' | 'err' | 'loading' } | null>(null)
@@ -121,6 +136,21 @@ export default function ClipboardPage() {
     }
   }, [setMsg])
 
+  const saveFile = useCallback(async (file: File) => {
+    setMsg(`Subiendo ${file.name}…`, 'loading', false)
+    const form = new FormData()
+    form.append('type', 'file')
+    form.append('file', file, file.name)
+    const res = await fetch('/api/clip', { method: 'POST', body: form })
+    if (res.ok) {
+      setItems(await res.json())
+      setMsg(`${file.name} guardado`, 'ok')
+    } else {
+      const err = await res.json().catch(() => ({}))
+      setMsg((err as { error?: string }).error ?? 'Error al guardar', 'err')
+    }
+  }, [setMsg])
+
   const saveText = useCallback(async (text: string, label = 'Texto guardado') => {
     setMsg('Guardando…', 'loading', false)
     const form = new FormData()
@@ -172,8 +202,7 @@ export default function ClipboardPage() {
           if (file.type.startsWith('image/')) {
             await saveImage(file)
           } else {
-            const text = await file.text()
-            if (text.trim()) await saveText(text, `${file.name} guardado`)
+            await saveFile(file)
           }
           return
         }
@@ -185,7 +214,7 @@ export default function ClipboardPage() {
         await saveText(text)
       }
     },
-    [saveImage, saveText]
+    [saveImage, saveFile, saveText]
   )
 
   useEffect(() => {
@@ -212,13 +241,7 @@ export default function ClipboardPage() {
       if (file.type.startsWith('image/')) {
         await saveImage(file)
       } else {
-        try {
-          const text = await file.text()
-          if (text.trim()) await saveText(text, `${file.name} guardado`)
-          else setMsg('Archivo vacío', 'err')
-        } catch {
-          setMsg('No se pudo leer el archivo', 'err')
-        }
+        await saveFile(file)
       }
     }
     window.addEventListener('dragover', onDragOver)
@@ -229,7 +252,7 @@ export default function ClipboardPage() {
       window.removeEventListener('dragleave', onDragLeave)
       window.removeEventListener('drop', onDrop)
     }
-  }, [saveImage, saveText, setMsg])
+  }, [saveImage, saveFile, saveText, setMsg])
 
   // ── Acciones sobre ítems ──────────────────────────────────────────────────────
 
@@ -328,24 +351,50 @@ export default function ClipboardPage() {
                     <pre className="text-sm text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap break-words font-mono max-h-48 overflow-y-auto">
                       {item.content}
                     </pre>
-                  ) : (
+                  ) : item.type === 'image' ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={item.blobUrl}
                       alt="Imagen pegada"
                       className="max-w-full max-h-64 rounded-xl object-contain"
                     />
+                  ) : (
+                    <div className="flex items-center gap-3 py-1">
+                      <div className="text-zinc-400 dark:text-zinc-500 shrink-0">
+                        <IconFile />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200 truncate">
+                          {item.fileName ?? 'archivo'}
+                        </p>
+                        <p className="text-xs text-zinc-400 dark:text-zinc-600">
+                          {item.fileSize != null ? formatBytes(item.fileSize) : ''}
+                          {item.mimeType ? ` · ${item.mimeType.split('/')[1] ?? item.mimeType}` : ''}
+                        </p>
+                      </div>
+                    </div>
                   )}
                 </div>
 
                 <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                  <button
-                    onClick={() => handleCopy(item)}
-                    className="text-xs text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors px-2 py-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                    title="Copiar"
-                  >
-                    {copiedId === item.id ? '✓' : '⎘'}
-                  </button>
+                  {item.type === 'file' ? (
+                    <a
+                      href={item.blobUrl}
+                      download={item.fileName}
+                      className="text-xs text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors px-2 py-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      title="Descargar"
+                    >
+                      ↓
+                    </a>
+                  ) : (
+                    <button
+                      onClick={() => handleCopy(item)}
+                      className="text-xs text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors px-2 py-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      title="Copiar"
+                    >
+                      {copiedId === item.id ? '✓' : '⎘'}
+                    </button>
+                  )}
                   <button
                     onClick={() => handleDelete(item.id)}
                     className="text-xs text-zinc-400 hover:text-red-500 transition-colors px-2 py-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
@@ -361,10 +410,12 @@ export default function ClipboardPage() {
                   className={`text-xs px-2 py-0.5 rounded-full ${
                     item.type === 'text'
                       ? 'bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400'
-                      : 'bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400'
+                      : item.type === 'image'
+                        ? 'bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400'
+                        : 'bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400'
                   }`}
                 >
-                  {item.type === 'text' ? 'texto' : 'imagen'}
+                  {item.type === 'text' ? 'texto' : item.type === 'image' ? 'imagen' : (item.mimeType?.split('/')[1] ?? 'archivo')}
                 </span>
                 <span className="text-xs text-zinc-400 dark:text-zinc-600">
                   {timeAgo(item.timestamp)}
