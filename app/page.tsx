@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import type { ClipItem } from '@/lib/types'
 
-type Theme = 'dark' | 'light' | 'system'
+type Photo = { url: string; author: string; authorUrl: string }
 
 function timeAgo(ts: number): string {
   const diff = Date.now() - ts
@@ -15,104 +15,83 @@ function timeAgo(ts: number): string {
   return `hace ${Math.floor(hours / 24)} d`
 }
 
-function timeLeft(expiresAt: number): string {
-  const diff = expiresAt - Date.now()
-  if (diff <= 0) return 'expirado'
-  const hours = Math.floor(diff / 3_600_000)
-  const mins = Math.floor((diff % 3_600_000) / 60_000)
-  if (hours > 0) return `expira en ${hours} h ${mins} min`
-  return `expira en ${mins} min`
-}
-
-function IconSun() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="5" />
-      <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
-      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-      <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
-      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-    </svg>
-  )
-}
-
-function IconMoon() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-    </svg>
-  )
-}
-
-function IconMonitor() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-      <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
-      <line x1="8" y1="21" x2="16" y2="21" />
-      <line x1="12" y1="17" x2="12" y2="21" />
-    </svg>
-  )
-}
-
-function IconFile() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-      <polyline points="14 2 14 8 20 8" />
-    </svg>
-  )
-}
-
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+function IconFile() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+    </svg>
+  )
+}
+
+function IconDownload() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" y1="15" x2="12" y2="3" />
+    </svg>
+  )
+}
+
+function IconSettings() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+  )
+}
+
+function IconArrow() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+      <line x1="5" y1="12" x2="19" y2="12" />
+      <polyline points="12 5 19 12 12 19" />
+    </svg>
+  )
+}
+
 export default function ClipboardPage() {
   const [items, setItems] = useState<ClipItem[]>([])
   const [status, setStatus] = useState<{ text: string; kind: 'ok' | 'err' | 'loading' } | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
-  const [theme, setTheme] = useState<Theme>('system')
   const [isDragging, setIsDragging] = useState(false)
-  const mainRef = useRef<HTMLElement>(null)
+  const [photo, setPhoto] = useState<Photo | null>(null)
+  const [photoLoaded, setPhotoLoaded] = useState(false)
+  const mainRef = useRef<HTMLDivElement>(null)
 
-  // ── Tema ────────────────────────────────────────────────────────────────────
+  // ── Foto de fondo ─────────────────────────────────────────────────────────────
 
-  useEffect(() => {
+  const loadPhoto = useCallback(async () => {
     try {
-      const saved = localStorage.getItem('clip-theme') as Theme | null
-      if (saved && ['dark', 'light', 'system'].includes(saved)) setTheme(saved)
+      const page = Math.floor(Math.random() * 300)
+      const res = await fetch(`https://picsum.photos/v2/list?limit=1&page=${page}`)
+      if (!res.ok) return
+      const [p] = (await res.json()) as [{ id: string; author: string; url: string }]
+      setPhoto({ url: `https://picsum.photos/id/${p.id}/1920/1080`, author: p.author, authorUrl: p.url })
     } catch {}
   }, [])
 
   useEffect(() => {
-    const root = document.documentElement
-    const apply = (dark: boolean) => root.classList.toggle('dark', dark)
-
-    if (theme === 'dark') {
-      apply(true)
-    } else if (theme === 'light') {
-      apply(false)
-    } else {
-      const mq = window.matchMedia('(prefers-color-scheme: dark)')
-      apply(mq.matches)
-      const handler = (e: MediaQueryListEvent) => apply(e.matches)
-      mq.addEventListener('change', handler)
-      try { localStorage.setItem('clip-theme', theme) } catch {}
-      return () => mq.removeEventListener('change', handler)
-    }
-    try { localStorage.setItem('clip-theme', theme) } catch {}
-  }, [theme])
-
-  const cycleTheme = () =>
-    setTheme((t) => (t === 'dark' ? 'light' : t === 'light' ? 'system' : 'dark'))
-
-  // ── Foco (paste sin clic previo) ─────────────────────────────────────────────
-
-  useEffect(() => {
+    loadPhoto()
     mainRef.current?.focus()
-  }, [])
+  }, [loadPhoto])
+
+  // Precargar imagen y detectar cuando está lista
+  useEffect(() => {
+    if (!photo?.url) return
+    setPhotoLoaded(false)
+    const img = new Image()
+    img.onload = () => setPhotoLoaded(true)
+    img.src = photo.url
+  }, [photo?.url])
 
   // ── Helpers de guardado ───────────────────────────────────────────────────────
 
@@ -179,7 +158,7 @@ export default function ClipboardPage() {
     return () => clearInterval(interval)
   }, [fetchItems])
 
-  // ── Paste (escucha en document para capturar desde cualquier elemento) ────────
+  // ── Paste ─────────────────────────────────────────────────────────────────────
 
   const handlePaste = useCallback(
     async (e: ClipboardEvent) => {
@@ -193,7 +172,6 @@ export default function ClipboardPage() {
         return
       }
 
-      // Archivo pegado (ej. desde Finder)
       const fileItem = clipItems.find((i) => i.kind === 'file')
       if (fileItem) {
         const file = fileItem.getAsFile()
@@ -222,7 +200,7 @@ export default function ClipboardPage() {
     return () => document.removeEventListener('paste', handlePaste)
   }, [handlePaste])
 
-  // ── Drag & drop (en window para evitar que el navegador abra el archivo) ───────
+  // ── Drag & drop ───────────────────────────────────────────────────────────────
 
   useEffect(() => {
     const onDragOver = (e: DragEvent) => {
@@ -252,9 +230,9 @@ export default function ClipboardPage() {
       window.removeEventListener('dragleave', onDragLeave)
       window.removeEventListener('drop', onDrop)
     }
-  }, [saveImage, saveFile, saveText, setMsg])
+  }, [saveImage, saveFile])
 
-  // ── Acciones sobre ítems ──────────────────────────────────────────────────────
+  // ── Acciones ──────────────────────────────────────────────────────────────────
 
   async function handleDelete(id: string) {
     const res = await fetch('/api/clip', {
@@ -276,158 +254,186 @@ export default function ClipboardPage() {
       }
       setCopiedId(item.id)
       setTimeout(() => setCopiedId(null), 2000)
-    } catch {
-      // sin permisos de portapapeles
-    }
+    } catch {}
   }
 
   // ── Render ────────────────────────────────────────────────────────────────────
 
-  const statusColor =
-    status?.kind === 'ok'
-      ? 'text-green-600 dark:text-green-400'
-      : status?.kind === 'err'
-        ? 'text-red-600 dark:text-red-400'
-        : 'text-blue-600 dark:text-blue-400'
-
-  const themeLabel = theme === 'dark' ? 'Oscuro' : theme === 'light' ? 'Claro' : 'Sistema'
-
   return (
-    <main
+    <div
       ref={mainRef}
       tabIndex={-1}
-      className="outline-none min-h-screen bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 p-6 max-w-2xl mx-auto"
+      className="outline-none min-h-screen bg-zinc-950 relative"
     >
-      {/* Overlay de arrastre */}
+      {/* Foto de fondo — se desvanece al cargar */}
+      {photo && (
+        <div
+          className="fixed inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-1000"
+          style={{ backgroundImage: `url(${photo.url})`, opacity: photoLoaded ? 1 : 0 }}
+        />
+      )}
+
+      {/* Degradado oscuro para legibilidad */}
+      <div className="fixed inset-0 bg-gradient-to-b from-black/50 via-black/25 to-black/65 pointer-events-none" />
+
+      {/* Resaltado al arrastrar */}
       {isDragging && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
-          <div className="absolute inset-0 bg-blue-500/10 border-4 border-dashed border-blue-500" />
-          <p className="relative text-blue-600 dark:text-blue-400 text-xl font-semibold">
-            Suelta para guardar
-          </p>
+        <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center">
+          <div className="absolute inset-5 rounded-3xl border-2 border-dashed border-white/40 bg-white/5" />
+          <p className="relative text-white/80 text-lg font-medium tracking-wide">Suelta para guardar</p>
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <h1 className="text-lg font-semibold text-zinc-700 dark:text-zinc-300">Portapapeles</h1>
-          {status && (
-            <span className={`text-xs ${statusColor}`}>{status.text}</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-zinc-400 dark:text-zinc-600 hidden sm:inline">
-            clip.ricardoalfaro.cl
-          </span>
+      {/* Contenido principal */}
+      <div className="relative z-10 max-w-2xl mx-auto px-4 pt-10 pb-24">
+
+        {/* Barra de entrada */}
+        <div
+          className={`flex items-center gap-3 backdrop-blur-md border rounded-2xl px-5 py-3.5 transition-all duration-200 ${
+            isDragging
+              ? 'bg-white/10 border-white/40'
+              : 'bg-black/50 border-white/15'
+          }`}
+        >
+          <div className="flex-1 text-sm select-none pointer-events-none">
+            {status ? (
+              <span
+                className={
+                  status.kind === 'err'
+                    ? 'text-red-400'
+                    : status.kind === 'loading'
+                      ? 'text-white/70'
+                      : 'text-green-400'
+                }
+              >
+                {status.text}
+              </span>
+            ) : (
+              <span className="text-white/35">Pega con ⌘V o arrastra aquí</span>
+            )}
+          </div>
           <button
-            onClick={cycleTheme}
-            title={`Tema: ${themeLabel}`}
-            className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            onClick={() => mainRef.current?.focus()}
+            className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white/50 hover:text-white/90 transition-colors shrink-0"
+            title="Enfocar para pegar"
           >
-            {theme === 'dark' ? <IconMoon /> : theme === 'light' ? <IconSun /> : <IconMonitor />}
+            <IconArrow />
           </button>
         </div>
+
+        {/* Tarjetas */}
+        {items.length > 0 && (
+          <ul className="mt-3 space-y-2">
+            {items.map((item) => (
+              <li
+                key={item.id}
+                className="bg-black/40 backdrop-blur-sm border border-white/10 rounded-2xl p-4"
+              >
+                {/* Contenido del ítem */}
+                {item.type === 'text' ? (
+                  <pre className="text-sm text-white/85 whitespace-pre-wrap break-words font-mono max-h-40 overflow-y-auto">
+                    {item.content}
+                  </pre>
+                ) : item.type === 'image' ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.blobUrl}
+                    alt="Imagen"
+                    className="max-w-full max-h-56 rounded-xl object-contain"
+                  />
+                ) : (
+                  <div className="flex items-center gap-3">
+                    <div className="text-white/40 shrink-0"><IconFile /></div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-white/85 truncate">
+                        {item.fileName ?? 'archivo'}
+                      </p>
+                      <p className="text-xs text-white/40 mt-0.5">
+                        {item.fileSize != null ? formatBytes(item.fileSize) : ''}
+                        {item.mimeType ? ` · ${item.mimeType.split('/')[1] ?? item.mimeType}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Pie de tarjeta */}
+                <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-white/10">
+                  <span
+                    className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${
+                      item.type === 'text'
+                        ? 'bg-blue-500/20 text-blue-300'
+                        : item.type === 'image'
+                          ? 'bg-purple-500/20 text-purple-300'
+                          : 'bg-amber-500/20 text-amber-300'
+                    }`}
+                  >
+                    {item.type === 'text'
+                      ? 'texto'
+                      : item.type === 'image'
+                        ? 'imagen'
+                        : (item.mimeType?.split('/')[1] ?? 'archivo')}
+                  </span>
+
+                  <span className="text-xs text-white/35">{timeAgo(item.timestamp)}</span>
+
+                  <div className="ml-auto flex items-center gap-1.5">
+                    {item.type === 'file' ? (
+                      <a
+                        href={item.blobUrl}
+                        download={item.fileName}
+                        className="flex items-center gap-1.5 text-xs font-medium text-white/70 hover:text-white px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                      >
+                        <IconDownload />
+                        Descargar
+                      </a>
+                    ) : (
+                      <button
+                        onClick={() => handleCopy(item)}
+                        className="text-xs text-white/45 hover:text-white/80 px-2 py-1 rounded-lg hover:bg-white/10 transition-colors"
+                        title="Copiar"
+                      >
+                        {copiedId === item.id ? '✓ Copiado' : '⎘ Copiar'}
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleDelete(item.id)}
+                      className="text-xs text-white/30 hover:text-red-400 px-2 py-1 rounded-lg hover:bg-white/10 transition-colors"
+                      title="Eliminar"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
-      {/* Lista o estado vacío */}
-      {items.length === 0 ? (
-        <div className="text-center py-24">
-          <p className="text-zinc-400 dark:text-zinc-600 text-sm">Sin elementos todavía</p>
-          <p className="text-zinc-300 dark:text-zinc-700 text-xs mt-1">
-            Pega con ⌘V o arrastra un archivo
-          </p>
+      {/* Crédito de foto */}
+      {photo && photoLoaded && (
+        <div className="fixed bottom-4 left-4 z-20">
+          <a
+            href={photo.authorUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-white/55 bg-black/40 backdrop-blur-sm px-3 py-1.5 rounded-full hover:text-white/80 transition-colors"
+          >
+            Foto de {photo.author}
+          </a>
         </div>
-      ) : (
-        <ul className="space-y-3">
-          {items.map((item) => (
-            <li
-              key={item.id}
-              className="bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 group"
-            >
-              <div className="flex items-start gap-3">
-                <div className="flex-1 min-w-0">
-                  {item.type === 'text' ? (
-                    <pre className="text-sm text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap break-words font-mono max-h-48 overflow-y-auto">
-                      {item.content}
-                    </pre>
-                  ) : item.type === 'image' ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={item.blobUrl}
-                      alt="Imagen pegada"
-                      className="max-w-full max-h-64 rounded-xl object-contain"
-                    />
-                  ) : (
-                    <div className="flex items-center gap-3 py-1">
-                      <div className="text-zinc-400 dark:text-zinc-500 shrink-0">
-                        <IconFile />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200 truncate">
-                          {item.fileName ?? 'archivo'}
-                        </p>
-                        <p className="text-xs text-zinc-400 dark:text-zinc-600">
-                          {item.fileSize != null ? formatBytes(item.fileSize) : ''}
-                          {item.mimeType ? ` · ${item.mimeType.split('/')[1] ?? item.mimeType}` : ''}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                  {item.type === 'file' ? (
-                    <a
-                      href={item.blobUrl}
-                      download={item.fileName}
-                      className="text-xs text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors px-2 py-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                      title="Descargar"
-                    >
-                      ↓
-                    </a>
-                  ) : (
-                    <button
-                      onClick={() => handleCopy(item)}
-                      className="text-xs text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors px-2 py-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                      title="Copiar"
-                    >
-                      {copiedId === item.id ? '✓' : '⎘'}
-                    </button>
-                  )}
-                  <button
-                    onClick={() => handleDelete(item.id)}
-                    className="text-xs text-zinc-400 hover:text-red-500 transition-colors px-2 py-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                    title="Eliminar"
-                  >
-                    ✕
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 mt-3">
-                <span
-                  className={`text-xs px-2 py-0.5 rounded-full ${
-                    item.type === 'text'
-                      ? 'bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400'
-                      : item.type === 'image'
-                        ? 'bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400'
-                        : 'bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400'
-                  }`}
-                >
-                  {item.type === 'text' ? 'texto' : item.type === 'image' ? 'imagen' : (item.mimeType?.split('/')[1] ?? 'archivo')}
-                </span>
-                <span className="text-xs text-zinc-400 dark:text-zinc-600">
-                  {timeAgo(item.timestamp)}
-                </span>
-                <span className="text-xs text-zinc-300 dark:text-zinc-700 ml-auto">
-                  {timeLeft(item.expiresAt)}
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
       )}
-    </main>
+
+      {/* Ajustes — renueva la foto */}
+      <div className="fixed top-4 right-4 z-20">
+        <button
+          onClick={loadPhoto}
+          className="w-8 h-8 rounded-full bg-black/30 backdrop-blur-sm text-white/40 hover:text-white/70 flex items-center justify-center transition-colors"
+          title="Nueva foto de fondo"
+        >
+          <IconSettings />
+        </button>
+      </div>
+    </div>
   )
 }

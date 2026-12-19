@@ -28,18 +28,9 @@ async function writeIndex(items: ClipItem[]): Promise<void> {
 export async function getItems(): Promise<ClipItem[]> {
   const all = await readIndex()
   const now = Date.now()
-  const valid = all.filter((item) => item.expiresAt > now)
-
-  if (valid.length < all.length) {
-    const expired = all.filter((item) => item.expiresAt <= now)
-    const urlsToDelete = expired.filter((i) => i.blobUrl).map((i) => i.blobUrl!)
-    if (urlsToDelete.length > 0) {
-      await del(urlsToDelete).catch(() => {})
-    }
-    await writeIndex(valid)
-  }
-
-  return valid
+  // Solo filtra en memoria — nunca escribe desde una lectura para evitar
+  // sobreescribir el índice cuando hay escrituras concurrentes desde POST/DELETE.
+  return all.filter((item) => item.expiresAt > now)
 }
 
 export async function getAllRawItems(): Promise<ClipItem[]> {
