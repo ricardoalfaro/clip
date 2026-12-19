@@ -408,16 +408,7 @@ export default function ClipboardPage() {
                   <span className="text-xs text-white/35">{timeAgo(item.timestamp)}</span>
 
                   <div className="ml-auto flex items-center gap-1.5">
-                    {item.type === 'file' ? (
-                      <a
-                        href={item.blobUrl}
-                        download={item.fileName}
-                        className="flex items-center gap-1.5 text-xs font-medium text-white/70 hover:text-white px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
-                      >
-                        <IconDownload />
-                        Descargar
-                      </a>
-                    ) : (
+                    {(item.type === 'text' || item.type === 'image') && (
                       <button
                         onClick={() => handleCopy(item)}
                         className="text-xs text-white/45 hover:text-white/80 px-2 py-1 rounded-lg hover:bg-white/10 transition-colors"
@@ -425,6 +416,16 @@ export default function ClipboardPage() {
                       >
                         {copiedId === item.id ? '✓ Copiado' : '⎘ Copiar'}
                       </button>
+                    )}
+                    {(item.type === 'image' || item.type === 'file') && item.blobUrl && (
+                      <a
+                        href={item.blobUrl}
+                        download={item.fileName ?? undefined}
+                        className="flex items-center gap-1.5 text-xs font-medium text-white/70 hover:text-white px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                      >
+                        <IconDownload />
+                        Descargar
+                      </a>
                     )}
                     <button
                       onClick={() => handleDelete(item.id)}

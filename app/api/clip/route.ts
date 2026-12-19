@@ -10,7 +10,9 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024
 function toClientItems(items: ClipItem[]): ClipItem[] {
   return items.map((item) => {
     if (item.type === 'image' && item.blobUrl) {
-      return { ...item, blobUrl: `/api/clip/file?u=${encodeURIComponent(item.blobUrl)}` }
+      const base = `/api/clip/file?u=${encodeURIComponent(item.blobUrl)}`
+      const url = item.fileName ? `${base}&dl=${encodeURIComponent(item.fileName)}` : base
+      return { ...item, blobUrl: url }
     }
     if (item.type === 'file' && item.blobUrl) {
       const base = `/api/clip/file?u=${encodeURIComponent(item.blobUrl)}`
@@ -55,7 +57,7 @@ export async function POST(request: NextRequest) {
       contentType: file.type || 'application/octet-stream',
     })
 
-    const items = await addItem({ type: 'image', blobUrl: blob.url })
+    const items = await addItem({ type: 'image', blobUrl: blob.url, fileName: file.name || undefined })
     return NextResponse.json(toClientItems(items))
   }
 
