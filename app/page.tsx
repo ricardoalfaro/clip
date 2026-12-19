@@ -68,6 +68,11 @@ export default function ClipboardPage() {
   const [isDragging, setIsDragging] = useState(false)
   const [photo, setPhoto] = useState<Photo | null>(null)
   const [photoLoaded, setPhotoLoaded] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [bgEnabled, setBgEnabled] = useState(true)
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [gradient, setGradient] = useState('')
+  const [storage, setStorage] = useState<{ usedBytes: number; totalBytes: number } | null>(null)
   const mainRef = useRef<HTMLDivElement>(null)
 
   // ── Foto de fondo ─────────────────────────────────────────────────────────────
@@ -82,7 +87,22 @@ export default function ClipboardPage() {
     } catch {}
   }, [])
 
+  const toggleBg = useCallback(() => {
+    setBgEnabled((v) => {
+      const next = !v
+      localStorage.setItem('clip_bg', next ? 'on' : 'off')
+      return next
+    })
+    setMenuOpen(false)
+  }, [])
+
   useEffect(() => {
+    // Restaurar preferencia de fondo
+    setBgEnabled(localStorage.getItem('clip_bg') !== 'off')
+    // Degradado aleatorio para cuando el fondo está apagado
+    const h1 = Math.floor(Math.random() * 360)
+    const h2 = (h1 + 50 + Math.floor(Math.random() * 60)) % 360
+    setGradient(`linear-gradient(135deg, hsl(${h1} 35% 12%) 0%, hsl(${h2} 30% 7%) 100%)`)
     loadPhoto()
     mainRef.current?.focus()
   }, [loadPhoto])
@@ -103,6 +123,11 @@ export default function ClipboardPage() {
     if (autoClear && kind !== 'loading') setTimeout(() => setStatus(null), 3000)
   }, [])
 
+  const fetchStorage = useCallback(async () => {
+    const res = await fetch('/api/clip/storage')
+    if (res.ok) setStorage(await res.json())
+  }, [])
+
   const saveImage = useCallback(async (file: File) => {
     setMsg('Subiendo imagen…', 'loading', false)
     const form = new FormData()
@@ -112,11 +137,12 @@ export default function ClipboardPage() {
     if (res.ok) {
       setItems(await res.json())
       setMsg('Imagen guardada', 'ok')
+      fetchStorage()
     } else {
       const err = await res.json().catch(() => ({}))
       setMsg((err as { error?: string }).error ?? 'Error al guardar', 'err')
     }
-  }, [setMsg])
+  }, [setMsg, fetchStorage])
 
   const saveFile = useCallback(async (file: File) => {
     setMsg(`Subiendo ${file.name}…`, 'loading', false)
@@ -127,11 +153,12 @@ export default function ClipboardPage() {
     if (res.ok) {
       setItems(await res.json())
       setMsg(`${file.name} guardado`, 'ok')
+      fetchStorage()
     } else {
       const err = await res.json().catch(() => ({}))
       setMsg((err as { error?: string }).error ?? 'Error al guardar', 'err')
     }
-  }, [setMsg])
+  }, [setMsg, fetchStorage])
 
   const saveText = useCallback(async (text: string, label = 'Texto guardado') => {
     setMsg('Guardando…', 'loading', false)
@@ -142,11 +169,12 @@ export default function ClipboardPage() {
     if (res.ok) {
       setItems(await res.json())
       setMsg(label, 'ok')
+      fetchStorage()
     } else {
       const err = await res.json().catch(() => ({}))
       setMsg((err as { error?: string }).error ?? 'Error al guardar', 'err')
     }
-  }, [setMsg])
+  }, [setMsg, fetchStorage])
 
   // ── Polling ───────────────────────────────────────────────────────────────────
 
@@ -157,9 +185,10 @@ export default function ClipboardPage() {
 
   useEffect(() => {
     fetchItems()
+    fetchStorage()
     const interval = setInterval(fetchItems, 5000)
     return () => clearInterval(interval)
-  }, [fetchItems])
+  }, [fetchItems, fetchStorage])
 
   // ── Paste ─────────────────────────────────────────────────────────────────────
 
@@ -243,7 +272,21 @@ export default function ClipboardPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
     })
-    if (res.ok) setItems(await res.json())
+    if (res.ok) { setItems(await res.json()); fetchStorage() }
+  }
+
+  async function handleClearAll() {
+    const res = await fetch('/api/clip', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clearAll: true }),
+    })
+    if (res.ok) {
+      setItems([])
+      setMenuOpen(false)
+      setConfirmClear(false)
+      fetchStorage()
+    }
   }
 
   async function handleCopy(item: ClipItem) {
@@ -268,13 +311,15 @@ export default function ClipboardPage() {
       tabIndex={-1}
       className="outline-none min-h-screen bg-zinc-950 relative"
     >
-      {/* Foto de fondo — se desvanece al cargar */}
-      {photo && (
+      {/* Fondo: foto o degradado de color */}
+      {bgEnabled && photo ? (
         <div
           className="fixed inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-1000"
           style={{ backgroundImage: `url(${photo.url})`, opacity: photoLoaded ? 1 : 0 }}
         />
-      )}
+      ) : gradient ? (
+        <div className="fixed inset-0 transition-opacity duration-700" style={{ background: gradient }} />
+      ) : null}
 
       {/* Degradado oscuro para legibilidad */}
       <div className="fixed inset-0 bg-gradient-to-b from-black/50 via-black/25 to-black/65 pointer-events-none" />
@@ -397,7 +442,7 @@ export default function ClipboardPage() {
       </div>
 
       {/* Crédito de foto */}
-      {photo && photoLoaded && (
+      {bgEnabled && photo && photoLoaded && (
         <div className="fixed bottom-4 left-4 z-20">
           <a
             href={photo.authorUrl}
@@ -410,15 +455,61 @@ export default function ClipboardPage() {
         </div>
       )}
 
-      {/* Ajustes — renueva la foto */}
+      {/* Contador de almacenamiento */}
+      {storage && (
+        <div className="fixed bottom-4 right-4 z-20">
+          <span className="text-xs text-white/45 bg-black/40 backdrop-blur-sm px-3 py-1.5 rounded-full select-none">
+            {formatBytes(storage.usedBytes)} / {formatBytes(storage.totalBytes)}
+          </span>
+        </div>
+      )}
+
+      {/* Ajustes */}
       <div className="fixed top-4 right-4 z-20">
         <button
-          onClick={loadPhoto}
+          onClick={() => { setMenuOpen((o) => !o); setConfirmClear(false) }}
           className="w-8 h-8 rounded-full bg-black/30 backdrop-blur-sm text-white/40 hover:text-white/70 flex items-center justify-center transition-colors"
-          title="Nueva foto de fondo"
+          title="Ajustes"
         >
           <IconSettings />
         </button>
+        {menuOpen && (
+          <>
+            <div className="fixed inset-0" onClick={() => { setMenuOpen(false); setConfirmClear(false) }} />
+            <div className="absolute right-0 top-10 bg-black/85 backdrop-blur-md border border-white/15 rounded-xl overflow-hidden shadow-xl min-w-48 z-10">
+              <button
+                onClick={toggleBg}
+                className="w-full text-left px-4 py-2.5 text-sm text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                {bgEnabled ? 'Apagar fondo' : 'Activar fondo'}
+              </button>
+              {bgEnabled && (
+                <button
+                  onClick={() => { loadPhoto(); setMenuOpen(false) }}
+                  className="w-full text-left px-4 py-2.5 text-sm text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+                >
+                  Cambiar foto
+                </button>
+              )}
+              <div className="border-t border-white/10" />
+              {!confirmClear ? (
+                <button
+                  onClick={() => setConfirmClear(true)}
+                  className="w-full text-left px-4 py-2.5 text-sm text-red-400/70 hover:text-red-400 hover:bg-white/10 transition-colors"
+                >
+                  Vaciar espacio…
+                </button>
+              ) : (
+                <button
+                  onClick={handleClearAll}
+                  className="w-full text-left px-4 py-2.5 text-sm text-red-400 font-medium hover:bg-red-500/15 transition-colors"
+                >
+                  ¿Confirmar? Borrar todo
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>
   )

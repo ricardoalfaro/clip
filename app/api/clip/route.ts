@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { put } from '@vercel/blob'
-import { addItem, deleteItem, getItems } from '@/lib/blob-store'
+import { addItem, clearAllItems, deleteItem, getItems } from '@/lib/blob-store'
 import type { ClipItem } from '@/lib/types'
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -89,7 +89,12 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { id } = (await request.json()) as { id: string }
-  const items = await deleteItem(id)
+  const body = (await request.json()) as { id?: string; clearAll?: boolean }
+  if (body.clearAll) {
+    await clearAllItems()
+    return NextResponse.json([])
+  }
+  if (!body.id) return NextResponse.json({ error: 'id requerido' }, { status: 400 })
+  const items = await deleteItem(body.id)
   return NextResponse.json(toClientItems(items))
 }

@@ -74,3 +74,12 @@ export async function findItem(id: string): Promise<ClipItem | undefined> {
   const items = await readIndex()
   return items.find((item) => item.id === id)
 }
+
+export async function clearAllItems(): Promise<void> {
+  const all = await readIndex()
+  const urls = all
+    .filter((i) => (i.type === 'image' || i.type === 'file') && i.blobUrl)
+    .map((i) => i.blobUrl!)
+  if (urls.length > 0) await del(urls).catch(() => {})
+  await writeIndex([])
+}
