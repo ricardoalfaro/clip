@@ -77,15 +77,19 @@ export default function ClipboardPage() {
 
   // ── Foto de fondo ─────────────────────────────────────────────────────────────
 
+  // IDs de Picsum curados: fotógrafos especializados en cielos, auroras, estrellas y espacio
+  // (Greg Rakozy, NASA, Jeremy Thomas, Jay Ruzesky, Skyler Smith, Anton Sulsky, Sunset Girl, Joshua Earle)
+  const SKY_IDS = [116, 124, 399, 447, 548, 665, 685, 764, 770, 860, 883, 903, 967, 974, 1002, 1004, 1032, 1042, 1084]
+
   const loadPhoto = useCallback(async () => {
     try {
-      const page = Math.floor(Math.random() * 300)
-      const res = await fetch(`https://picsum.photos/v2/list?limit=1&page=${page}`)
+      const id = SKY_IDS[Math.floor(Math.random() * SKY_IDS.length)]
+      const res = await fetch(`https://picsum.photos/id/${id}/info`)
       if (!res.ok) return
-      const [p] = (await res.json()) as [{ id: string; author: string; url: string }]
-      setPhoto({ url: `https://picsum.photos/id/${p.id}/1920/1080`, author: p.author, authorUrl: p.url })
+      const p = (await res.json()) as { id: string; author: string; url: string }
+      setPhoto({ url: `https://picsum.photos/id/${id}/1920/1080`, author: p.author, authorUrl: p.url })
     } catch {}
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleBg = useCallback(() => {
     setBgEnabled((v) => {
