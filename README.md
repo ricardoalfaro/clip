@@ -1,6 +1,8 @@
 # clip
 
-Portapapeles personal entre dispositivos. Pega texto, imágenes o archivos desde una máquina y recupéralos desde otra.
+Portapapeles personal accesible desde cualquier navegador. Sirve para pasar texto, imágenes o archivos entre dos computadores sin cables ni emparejamiento: pegas en uno y lo recoges en el otro.
+
+Es especialmente útil cuando los equipos están en redes o lugares distintos y no pueden usar canales de proximidad como Bluetooth o AirDrop, o cuando esos canales están bloqueados por políticas de red. Mientras ambos tengan acceso a internet y conozcan la contraseña, el portapapeles compartido funciona.
 
 Disponible en [clip.ricardoalfaro.cl](https://clip.ricardoalfaro.cl).
 
